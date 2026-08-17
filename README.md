@@ -145,10 +145,11 @@ go test -v -cover ./...
 ## Roadmap
 
 Future developments for full PSX emulation:
-- [ ] **GPU**: 2D/3D hardware renderer, VRAM buffer, and command decoder
-- [ ] **DMA Controller**: 7-channel Direct Memory Access controller
-- [ ] **Timers**: 3 hardware root counters
-- [ ] **CD-ROM Subsystem**: Disc image reader (`.bin`/`.cue`), command processing, and IRQ delivery
+- [x] **Interrupt Controller**: I_STAT (0x1F801070) & I_MASK (0x1F801074) registers, 11 hardware IRQ lines, write-0-to-clear acknowledgement, and COP0 IP2 pipeline integration
+- [x] **GPU**: 1 MiB VRAM buffer, GP0 command decoder (FillRect, CPU-to-VRAM, Draw Area/Offset), GP1 display & control decoder, and MMIO mapping
+- [x] **DMA Controller**: 7-channel Direct Memory Access controller (OTC & GPU Linked List transfers)
+- [x] **Timers**: 3 hardware root counters (Timer 0, 1, 2) with MMIO registers (0x1F801100–0x1F801128), target/overflow modes, clock sources, and IRQ 4/5/6 integration
+- [x] **CD-ROM Subsystem**: Disc image reader (`.bin`/`.cue`), RAW & user data sector extraction, command decoder (Nop, Setloc, ReadN, GetID, SeekL, Init, Setmode, Test), parameter/response/data FIFOs, and IRQ 2 delivery
 - [ ] **SPU**: 24-channel Sound Processing Unit
 - [ ] **Input / Joypad**: Controller and Memory Card interface
 

@@ -31,5 +31,17 @@ func NewWithBIOS(data []byte) (*System, error) {
 }
 
 func (s *System) Step() uint32 {
-	return s.CPU.Step()
+	s.syncInterrupts()
+	cycles := s.CPU.Step()
+	s.Bus.Timers.Tick(cycles, s.Bus.IRQ)
+	s.Bus.CDROM.Tick(cycles, s.Bus.IRQ)
+	return cycles
+}
+
+func (s *System) syncInterrupts() {
+	if s.Bus.IRQ.IsActive() {
+		s.CPU.Cop0[13] |= (1 << 10) // Set Cause IP2 (bit 10)
+	} else {
+		s.CPU.Cop0[13] &= ^(uint32(1) << 10) // Clear Cause IP2
+	}
 }

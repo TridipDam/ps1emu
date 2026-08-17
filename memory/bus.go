@@ -4,7 +4,11 @@ import (
 	"encoding/binary"
 	"errors"
 
+	"ps1emu/cdrom"
 	"ps1emu/dma"
+	"ps1emu/gpu"
+	"ps1emu/irq"
+	"ps1emu/timers"
 )
 
 const (
@@ -22,7 +26,11 @@ type Bus struct {
 	ram        []byte
 	scratchpad []byte
 	bios       []byte
+	CDROM      *cdrom.Controller
 	DMA        *dma.DMA
+	GPU        *gpu.GPU
+	IRQ        *irq.Controller
+	Timers     *timers.Timers
 }
 
 func New() *Bus {
@@ -30,7 +38,11 @@ func New() *Bus {
 		ram:        make([]byte, MainRAMSize),
 		scratchpad: make([]byte, ScratchpadSize),
 		bios:       make([]byte, BIOSSize),
+		CDROM:      cdrom.New(),
 		DMA:        dma.New(),
+		GPU:        gpu.New(),
+		IRQ:        irq.New(),
+		Timers:     timers.New(),
 	}
 }
 
@@ -61,6 +73,11 @@ func (b *Bus) BIOS() []byte {
 }
 
 func (b *Bus) Read8(addr uint32) uint8 {
+	phys := translateAddress(addr)
+	if phys >= cdrom.CDBaseAddress && phys < cdrom.CDBoundEnd {
+		return b.CDROM.ReadRegister(phys - cdrom.CDBaseAddress)
+	}
+
 	space, offset, ok := b.decode(addr)
 	if !ok {
 		return 0
@@ -70,6 +87,16 @@ func (b *Bus) Read8(addr uint32) uint8 {
 }
 
 func (b *Bus) Read16(addr uint32) uint16 {
+	phys := translateAddress(addr)
+	if phys >= timers.TimersBaseAddress && phys < timers.TimersBoundEnd {
+		return b.Timers.Read16(phys - timers.TimersBaseAddress)
+	}
+
+	switch phys {
+	case 0x1F801070, 0x1F801074:
+		return uint16(b.IRQ.Read32(phys - 0x1F801070))
+	}
+
 	lo := uint16(b.Read8(addr))
 	hi := uint16(b.Read8(addr + 1))
 	return lo | (hi << 8)
@@ -79,6 +106,18 @@ func (b *Bus) Read32(addr uint32) uint32 {
 	phys := translateAddress(addr)
 	if phys >= dma.DMABaseAddress && phys < dma.DMABoundEnd {
 		return b.DMA.Read32(phys - dma.DMABaseAddress)
+	}
+	if phys >= timers.TimersBaseAddress && phys < timers.TimersBoundEnd {
+		return b.Timers.Read32(phys - timers.TimersBaseAddress)
+	}
+
+	switch phys {
+	case 0x1F801070, 0x1F801074:
+		return b.IRQ.Read32(phys - 0x1F801070)
+	case 0x1F801810:
+		return b.GPU.ReadDataRegister()
+	case 0x1F801814:
+		return b.GPU.ReadGPUSTAT()
 	}
 
 	var buf [4]byte
@@ -90,6 +129,12 @@ func (b *Bus) Read32(addr uint32) uint32 {
 }
 
 func (b *Bus) Write8(addr uint32, value uint8) {
+	phys := translateAddress(addr)
+	if phys >= cdrom.CDBaseAddress && phys < cdrom.CDBoundEnd {
+		b.CDROM.WriteRegister(phys-cdrom.CDBaseAddress, value, b.IRQ)
+		return
+	}
+
 	space, offset, ok := b.decodeWritable(addr)
 	if !ok {
 		return
@@ -99,6 +144,18 @@ func (b *Bus) Write8(addr uint32, value uint8) {
 }
 
 func (b *Bus) Write16(addr uint32, value uint16) {
+	phys := translateAddress(addr)
+	if phys >= timers.TimersBaseAddress && phys < timers.TimersBoundEnd {
+		b.Timers.Write16(phys-timers.TimersBaseAddress, value)
+		return
+	}
+
+	switch phys {
+	case 0x1F801070, 0x1F801074:
+		b.IRQ.Write32(phys-0x1F801070, uint32(value))
+		return
+	}
+
 	var buf [2]byte
 	binary.LittleEndian.PutUint16(buf[:], value)
 	b.Write8(addr, buf[0])
@@ -109,6 +166,22 @@ func (b *Bus) Write32(addr uint32, value uint32) {
 	phys := translateAddress(addr)
 	if phys >= dma.DMABaseAddress && phys < dma.DMABoundEnd {
 		b.DMA.Write32(phys-dma.DMABaseAddress, value, b)
+		return
+	}
+	if phys >= timers.TimersBaseAddress && phys < timers.TimersBoundEnd {
+		b.Timers.Write32(phys-timers.TimersBaseAddress, value)
+		return
+	}
+
+	switch phys {
+	case 0x1F801070, 0x1F801074:
+		b.IRQ.Write32(phys-0x1F801070, value)
+		return
+	case 0x1F801810:
+		b.GPU.WriteGP0(value)
+		return
+	case 0x1F801814:
+		b.GPU.WriteGP1(value)
 		return
 	}
 

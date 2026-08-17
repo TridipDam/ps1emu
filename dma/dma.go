@@ -165,7 +165,8 @@ func (d *DMA) transferLinkedList(ch *Channel, bus MemoryBus) {
 		// Process packet data words following header node
 		for i := uint32(0); i < packetWords; i++ {
 			addr = (addr + 4) & 0x00FFFFFF
-			// bus.Read32(addr) sent to GPU command processor
+			cmdWord := bus.Read32(addr)
+			bus.Write32(0x1F801810, cmdWord)
 		}
 
 		if (header & 0x00FFFFFF) == 0x00FFFFFF || nextAddr == addr {

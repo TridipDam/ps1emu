@@ -60,7 +60,8 @@ This document provides a technical specification of the hardware modules emulate
 
 ## 🔄 Roadmap Components
 
-- [ ] **`gpu/`**: 2D/3D VRAM buffer, Command Buffer Processor, Polygon Renderer.
+- [x] **`irq/`**: I_STAT (0x1F801070) & I_MASK (0x1F801074) registers, 11 IRQ lines, write-0-to-clear acknowledgement, COP0 IP2 pipeline integration.
+- [x] **`gpu/`**: 1 MiB 1555-RGB VRAM buffer, GP0 command decoder, GP1 status/control decoder, and MMIO mapping.
 - [x] **`dma/`**: 7-Channel DMA Controller (MDEC in/out, GPU, CD-ROM, SPU, OTC, RAM).
 - [ ] **`spu/`**: Sound Processing Unit (24 ADPCM voices, Reverb buffer, Pitch modulation).
 - [ ] **`cdrom/`**: Disc image reader (`.bin`/`.cue`), sector buffer, IRQ delivery.

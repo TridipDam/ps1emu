@@ -24,6 +24,14 @@ func (c *CPU) StepResult() StepResult {
 		return c.finishStep(pc, 0)
 	}
 
+	// Check for active pending interrupts (Cause IP & SR IM & SR IEc)
+	if (c.Cop0[cop0Cause]&c.Cop0[cop0SR]&0xFF00) != 0 && (c.Cop0[cop0SR]&1) != 0 {
+		c.CurrentPC = pc
+		c.LastInstruction = 0
+		c.exceptionInterrupt()
+		return c.finishStep(pc, 0)
+	}
+
 	instruction := c.Fetch32(pc)
 
 	c.CurrentPC = pc

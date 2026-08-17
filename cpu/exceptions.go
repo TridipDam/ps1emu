@@ -80,6 +80,10 @@ func (c *CPU) exceptionAddressStore(addr uint32) {
 	c.enterException(excAddrStore, 0, addr, true)
 }
 
+func (c *CPU) exceptionInterrupt() {
+	c.enterException(0, 0, 0, false)
+}
+
 func (c *CPU) exceptionSyscall() {
 	c.enterException(excSyscall, 0, 0, false)
 }
